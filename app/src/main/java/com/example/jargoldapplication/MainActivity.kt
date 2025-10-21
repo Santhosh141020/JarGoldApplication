@@ -7,14 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -32,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -161,6 +158,7 @@ fun SequentialImageAnimation(
     var isImageCollapsing by remember { mutableStateOf(false) }
     var expandedFromCollapsed by remember { mutableStateOf<Int?>(null) }
     var tutorialCompleted by remember { mutableStateOf(false) }
+    var expandedCardIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(key1 = educationCardDataList) {
         if (!tutorialCompleted) {
@@ -240,24 +238,30 @@ fun SequentialImageAnimation(
 
         //HeaderTextWithArrow(educationCardDataList[backgroundIndex].collapsedStateText, {})
 
-        // Collapsed list at top
+        // Main content column
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(start = 16.dp, end = 16.dp, top = 48.dp)
         ) {
-            // Persistent collapsed (no tilt)
+            // Collapsed list
             if (lastCollapsedIndex >= 0) {
                 for (i in 0..lastCollapsedIndex) {
                     CollapsedCard(
                         data = educationCardDataList[i],
                         tiltDegrees = 0f,
+                        isExpanded = expandedCardIndex == i,
                         onExpand = { 
-                            expandedFromCollapsed = i
-                            // Clear any ongoing tutorial animation
-                            imageIndex = null
-                            isImageCollapsing = false
+                            expandedCardIndex = if (expandedCardIndex == i) null else i
                         },
+                        currentBackgroundGradient = Pair(
+                            educationCardDataList[backgroundIndex].startGradient,
+                            educationCardDataList[backgroundIndex].endGradient
+                        ),
+                        currentBorderGradient = Pair(
+                            educationCardDataList[backgroundIndex].strokeStartColor,
+                            educationCardDataList[backgroundIndex].strokeEndColor
+                        ),
                         modifier = Modifier
                             .padding(bottom = 8.dp)
                     )
@@ -268,73 +272,86 @@ fun SequentialImageAnimation(
                 CollapsedCard(
                     data = educationCardDataList[idx],
                     tiltDegrees = tilt.value,
+                    isExpanded = expandedCardIndex == idx,
                     onExpand = { 
-                        expandedFromCollapsed = idx
-                        // Clear any ongoing tutorial animation
-                        imageIndex = null
-                        isImageCollapsing = false
+                        expandedCardIndex = if (expandedCardIndex == idx) null else idx
                     },
+                    currentBackgroundGradient = Pair(
+                        educationCardDataList[backgroundIndex].startGradient,
+                        educationCardDataList[backgroundIndex].endGradient
+                    ),
+                    currentBorderGradient = Pair(
+                        educationCardDataList[backgroundIndex].strokeStartColor,
+                        educationCardDataList[backgroundIndex].strokeEndColor
+                    ),
                     modifier = Modifier
                         .padding(bottom = 8.dp)
                         .graphicsLayer { scaleX = collapseScale.value; scaleY = collapseScale.value }
                 )
             }
-        }
 
-        // Animation content - positioned below the collapsed list
-        AnimatedContent(
-            targetState = Triple(imageIndex, isImageCollapsing, expandedFromCollapsed),
-            label = "SequentialImageAnimation",
-            modifier = Modifier.align(Alignment.BottomCenter),
-            transitionSpec = {
-                val enter = slideInVertically(
-                    animationSpec = tween(durationMillis = bottomToCenterTranslationInterval.toInt())
-                ) { fullHeight -> fullHeight }
-                val exit = if (isImageCollapsing) {
-                    fadeOut(animationSpec = tween(durationMillis = 200))
-                } else {
-                    fadeOut(animationSpec = tween(durationMillis = 200))
+            // Animation content - positioned directly below the collapsed list
+            AnimatedContent(
+                targetState = Triple(imageIndex, isImageCollapsing, expandedFromCollapsed),
+                label = "SequentialImageAnimation",
+                transitionSpec = {
+                    val enter = slideInVertically(
+                        animationSpec = tween(durationMillis = bottomToCenterTranslationInterval.toInt())
+                    ) { fullHeight -> fullHeight }
+                    val exit = if (isImageCollapsing) {
+                        fadeOut(animationSpec = tween(durationMillis = 200))
+                    } else {
+                        fadeOut(animationSpec = tween(durationMillis = 200))
+                    }
+                    enter togetherWith exit
                 }
-                enter togetherWith exit
-            }
-        ) { (index, collapsing, expanded) ->
-            val displayIndex = expanded ?: index
-            if (displayIndex != null && !collapsing) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.8f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(
-                            2.dp, Brush.linearGradient(
-                                colors = listOf(
-                                    Color(educationCardDataList[backgroundIndex].strokeStartColor.toColorInt()),
-                                    Color(educationCardDataList[backgroundIndex].strokeEndColor.toColorInt())
+            ) { (index, collapsing, expanded) ->
+                val displayIndex = expanded ?: index
+                if (displayIndex != null && !collapsing) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(educationCardDataList[backgroundIndex].startGradient.toColorInt()),
+                                        Color(educationCardDataList[backgroundIndex].endGradient.toColorInt())
+                                    )
                                 )
-                            ), RoundedCornerShape(16.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                            )
+                            .border(
+                                2.dp, Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(educationCardDataList[backgroundIndex].strokeStartColor.toColorInt()),
+                                        Color(educationCardDataList[backgroundIndex].strokeEndColor.toColorInt())
+                                    )
+                                ), RoundedCornerShape(16.dp)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        AsyncImage(
-                            modifier = Modifier
-                                .height(400.dp)
-                                .padding(10.dp)
-                                .clip(RoundedCornerShape(16.dp)),
-                            model = educationCardDataList[displayIndex].imageUrl,
-                            contentDescription = "Animated Image ${displayIndex + 1}",
-                            contentScale = ContentScale.Crop,
-                        )
-                        Text(
-                            text = educationCardDataList[displayIndex].expandStateText,
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(top = 16.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            AsyncImage(
+                                modifier = Modifier
+                                    .height(400.dp)
+                                    .padding(10.dp)
+                                    .clip(RoundedCornerShape(16.dp)),
+                                model = educationCardDataList[displayIndex].imageUrl,
+                                contentDescription = "Animated Image ${displayIndex + 1}",
+                                contentScale = ContentScale.Crop,
+                            )
+                            Text(
+                                modifier = Modifier.padding(0.dp, 0.dp, 0.dp,10.dp),
+                                text = educationCardDataList[displayIndex].expandStateText,
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
@@ -342,9 +359,7 @@ fun SequentialImageAnimation(
 
         if (showSave) {
             Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Button(
@@ -354,13 +369,6 @@ fun SequentialImageAnimation(
                         contentColor = Color(saveButtonData.textColor.toColorInt())
                     ),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(
-                            width = if (saveButtonData.strokeColor.isNotEmpty()) 1.dp else 0.dp,
-                            color = if (saveButtonData.strokeColor.isNotEmpty()) Color(saveButtonData.strokeColor.toColorInt()) else Color.Transparent,
-                            shape = RoundedCornerShape(12.dp)
-                        )
                 ) {
                     Text(saveButtonData.text)
                 }
@@ -373,49 +381,120 @@ fun SequentialImageAnimation(
 fun CollapsedCard(
     data: EducationCardData,
     tiltDegrees: Float,
+    isExpanded: Boolean = false,
     onExpand: () -> Unit,
+    currentBackgroundGradient: Pair<String, String>,
+    currentBorderGradient : Pair<String, String>,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.1f))
-            .padding(12.dp)
-            .graphicsLayer { rotationZ = tiltDegrees }
-            .clickable { onExpand() },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AsyncImage(
-            model = data.imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .border(
-                    1.dp, Brush.linearGradient(
-                        colors = listOf(
-                            Color(data.strokeStartColor.toColorInt()),
-                            Color(data.strokeEndColor.toColorInt())
+    Column(modifier = modifier) {
+        if (!isExpanded) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(currentBackgroundGradient.first.toColorInt()),
+                                Color(currentBackgroundGradient.second.toColorInt())
+                            )
                         )
-                    ), RoundedCornerShape(8.dp)
+                    )
+                    .border(
+                        2.dp, Brush.linearGradient(
+                            colors = listOf(
+                                Color(currentBorderGradient.first.toColorInt()),
+                                Color(currentBorderGradient.second.toColorInt())
+                            )
+                        ), RoundedCornerShape(16.dp)
+                    )
+                    .padding(12.dp)
+                    .graphicsLayer { rotationZ = tiltDegrees }
+                    .clickable { onExpand() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    model = data.imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .border(
+                            1.dp, Brush.linearGradient(
+                                colors = listOf(
+                                    Color(data.strokeStartColor.toColorInt()),
+                                    Color(data.strokeEndColor.toColorInt())
+                                )
+                            ), CircleShape
+                        )
                 )
-        )
-        Text(
-            text = data.collapsedStateText,
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .weight(1f)
-        )
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = "Expand",
-            tint = Color.White,
-            modifier = Modifier.size(20.dp)
-        )
+                Text(
+                    text = data.collapsedStateText,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Expand",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        
+        if (isExpanded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(currentBackgroundGradient.first.toColorInt()),
+                                Color(currentBackgroundGradient.second.toColorInt())
+                            )
+                        )
+                    )
+                    .border(
+                        2.dp, Brush.linearGradient(
+                            colors = listOf(
+                                Color(currentBorderGradient.first.toColorInt()),
+                                Color(currentBorderGradient.second.toColorInt())
+                            )
+                        ), RoundedCornerShape(16.dp)
+                    )
+                    .clickable { onExpand() },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    AsyncImage(
+                        modifier = Modifier
+                            .height(300.dp)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                        model = data.imageUrl,
+                        contentDescription = "Expanded Image",
+                        contentScale = ContentScale.Crop,
+                    )
+                    Text(
+                        text = data.expandStateText,
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -425,7 +504,8 @@ fun ScreenB(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Onboarding") },
+                modifier = Modifier.background(Color.DarkGray),
+                title = { Text(text = "Landing Page") },
                 navigationIcon = {
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
@@ -440,54 +520,9 @@ fun ScreenB(onBack: () -> Unit) {
     ) { inner ->
         Box(modifier = Modifier
             .padding(inner)
+            .background(Color.DarkGray)
             .fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Onboarding completed")
+            Text("Landing Page")
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    JarGoldApplicationTheme {
-        Greeting("Android")
-    }
-}
-@Composable
-fun HeaderTextWithArrow(
-    text: String = "Buy gold anytime, anywhere",
-    onArrowClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            modifier = Modifier.weight(1f)
-        )
-
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = "Expand",
-            tint = Color.White,
-            modifier = Modifier
-                .size(24.dp)
-                .clickable { onArrowClick() }
-        )
     }
 }
