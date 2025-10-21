@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun ScreenA(viewModel: OnBoardingViewModel, onCompleteNavigate: () -> Unit, modifier: Modifier = Modifier) {
+fun ScreenA(viewModel: OnBoardingViewModel, onCompleteNavigate: () -> Unit, modifier: Modifier = Modifier, isReturningFromB: Boolean) {
     val response = viewModel.jsonString.collectAsStateWithLifecycle()
     val onboardingData = response.value.getOrNull()
     val list = onboardingData?.data?.manualBuyEducationData?.educationCardList ?: listOf()
@@ -83,7 +83,8 @@ fun ScreenA(viewModel: OnBoardingViewModel, onCompleteNavigate: () -> Unit, modi
                 collapseCardTiltInterval = collapseCardTiltInterval,
                 saveButtonData = saveButtonData,
                 onCompleted = onCompleteNavigate,
-                modifier = modifier.padding(innerPadding)
+                modifier = modifier.padding(innerPadding),
+                isReturningFromB = isReturningFromB
             )
         } else {
             Text("API Failed Try again", modifier = Modifier.padding(innerPadding))
@@ -99,7 +100,8 @@ fun SequentialImageAnimation(
     collapseCardTiltInterval: Long,
     saveButtonData: SaveButtonData,
     onCompleted: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isReturningFromB: Boolean
 ) {
     if (educationCardDataList.isEmpty()) {
         Log.d("SequentialImageAnimation", "List is empty")
@@ -119,8 +121,8 @@ fun SequentialImageAnimation(
     var tutorialCompleted by remember { mutableStateOf(false) }
     var expandedCardIndex by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(key1 = educationCardDataList) {
-        if (!tutorialCompleted) {
+    LaunchedEffect(key1 = educationCardDataList, key2 = isReturningFromB) {
+        if (!tutorialCompleted && !isReturningFromB) {
             showStart = true
             imageIndex = null
             lastCollapsedIndex = -1
@@ -156,6 +158,7 @@ fun SequentialImageAnimation(
         } else {
             lastCollapsedIndex = educationCardDataList.size - 1
             showSave = true
+            showStart=false
         }
     }
     val backGroundColor = if(showStart) Color(0xFF201929) else Color(educationCardDataList[backgroundIndex].backGroundColor.toColorInt())
