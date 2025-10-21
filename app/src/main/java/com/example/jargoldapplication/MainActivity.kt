@@ -117,18 +117,21 @@ fun ScreenA(viewModel: OnBoardingViewModel, onCompleteNavigate: () -> Unit, modi
     val collapseCardTiltInterval =
         onboardingData?.data?.manualBuyEducationData?.collapseCardTiltInterval ?: 1000
     val saveButtonData: SaveButtonData = onboardingData?.data?.manualBuyEducationData?.saveButtonData ?: SaveButtonData()
-    if (response.value.isSuccess) {
-        SequentialImageAnimation(
-            educationCardDataList = list,
-            bottomToCenterTranslationInterval = bottomToCenterTranslationInterval,
-            expandCardStayInterval = expandCardStayInterval,
-            collapseCardTiltInterval = collapseCardTiltInterval,
-            saveButtonData = saveButtonData,
-            onCompleted = onCompleteNavigate,
-            modifier = modifier
-        )
-    } else {
-        Text("API Failed Try again")
+
+    Scaffold() { innerPadding ->
+        if (response.value.isSuccess) {
+            SequentialImageAnimation(
+                educationCardDataList = list,
+                bottomToCenterTranslationInterval = bottomToCenterTranslationInterval,
+                expandCardStayInterval = expandCardStayInterval,
+                collapseCardTiltInterval = collapseCardTiltInterval,
+                saveButtonData = saveButtonData,
+                onCompleted = onCompleteNavigate,
+                modifier = modifier.padding(innerPadding)
+            )
+        } else {
+            Text("API Failed Try again", modifier = Modifier.padding(innerPadding))
+        }
     }
 }
 
@@ -408,7 +411,7 @@ fun CollapsedCard(
                             )
                         ), RoundedCornerShape(16.dp)
                     )
-                    .padding(12.dp)
+                    .padding(10.dp)
                     .graphicsLayer { rotationZ = tiltDegrees }
                     .clickable { onExpand() },
                 verticalAlignment = Alignment.CenterVertically
